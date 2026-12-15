@@ -1809,5 +1809,6 @@ try{ updatePendingBadge(); if(navigator.onLine) setTimeout(function(){ flushQueu
 // Register the service worker (enables install + offline).
 if('serviceWorker' in navigator){ window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); }); }
 </script>
+<script src="banner.js"></script>
 </body>
 </html>
