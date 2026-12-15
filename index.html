@@ -8976,5 +8976,41 @@ document.getElementById('paymongoModal').addEventListener('click', function(e) {
 })();
 </script>
 <script async defer src="https://maps.googleapis.com/maps/api/js?key=AIzaSyC_IkEaAC40unPJcuDSy9sBsOk2DU9GWE0&callback=initHomeMap&libraries=places&loading=async&v=weekly"></script>
+<!-- Home nav-center sponsored banner (desktop). Mirrors the existing home banner; no change to banner data/tracking. -->
+<style>
+.nav-ad{flex:1;min-width:0;display:none;justify-content:center;align-items:center;padding:0 14px;}
+.nav-ad a{display:block;width:100%;max-width:728px;border-radius:10px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.14);line-height:0;}
+.nav-ad img{display:block;width:100%;height:auto;max-height:80px;object-fit:cover;}
+@media(min-width:900px){
+  body.has-navad .nav-ad{display:flex;}
+  body.has-navad .nav-tagline{display:none;}
+  body.has-navad #homeAdStrip,
+  body.has-navad #hmAdFloat{display:none!important;}
+}
+</style>
+<script>
+(function(){
+  function init(){
+    var bar=document.querySelector('.nav-bar'); if(!bar||document.getElementById('navAd'))return;
+    var right=bar.querySelector('.nav-right');
+    var box=document.createElement('div'); box.className='nav-ad'; box.id='navAd';
+    box.innerHTML='<a id="navAdA" rel="noopener sponsored" title="Sponsored"><img id="navAdImg" alt="Advertisement"></a>';
+    if(right){bar.insertBefore(box,right);}else{bar.appendChild(box);}
+    var heroImg=document.getElementById('homeAdImg'), heroLink=document.getElementById('homeAdLink');
+    var navImg=document.getElementById('navAdImg'), navA=document.getElementById('navAdA');
+    navA.onclick=function(e){ if(heroLink){ e.preventDefault(); heroLink.click(); } };
+    function sync(){
+      if(heroImg&&heroImg.src&&heroImg.src.indexOf('http')===0){
+        navImg.src=heroImg.src; navImg.alt=heroImg.alt||'Advertisement';
+        navA.href=heroLink?heroLink.href:'#';
+        document.body.classList.add('has-navad');
+      }else{ document.body.classList.remove('has-navad'); }
+    }
+    if(heroImg){ new MutationObserver(sync).observe(heroImg,{attributes:true,attributeFilter:['src']}); sync(); }
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
+})();
+</script>
+
 </body>
 </html>
