@@ -5198,6 +5198,16 @@ async function sendAiChat(){
         var b=await r.json();
         var answerText = (b && b.answer) ? b.answer : 'Sorry, I had trouble answering that — please try again.';
         if(thinking) thinking.innerHTML = aiLinkify(answerText);
+        // Credit gating UX: one-time "now using credits" notice, balance refresh, buy prompt at zero.
+        if(b && b.needCredits){ if(typeof openBuyCreditsModal==='function') setTimeout(openBuyCreditsModal,450); }
+        else if(b && b.charged){
+            if(typeof refreshCredits==='function') refreshCredits();
+            if(!window._aiPaidNoticeShown){
+                window._aiPaidNoticeShown=true;
+                var _cl=(typeof b.credits_left==='number')?b.credits_left:null;
+                aiChatBubble("You've used today's 3 free questions. Each further question now uses 1 credit"+(_cl!==null?(" \u2014 you have "+_cl+" credit"+(_cl===1?"":"s")+" left."):"."),'ai');
+            }
+        }
         // Remember this turn so follow-up questions ("sites in that street") have context.
         _aiHistory.push({ role:'user', text:q }); _aiHistory.push({ role:'ai', text:answerText });
         if(_aiHistory.length>16) _aiHistory=_aiHistory.slice(-16);
