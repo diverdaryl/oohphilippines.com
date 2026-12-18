@@ -2559,7 +2559,6 @@
       <!-- Floating stack (upper-left): Search + Ask AI pills, then featured sites -->
       <div id="hmLeft">
         <button class="hm-pill hm-pill-search" onclick="hmOpenSearch()">🔍 Search</button>
-        <button class="hm-pill hm-pill-ai" onclick="openAiChat()">🤖 Ask AI</button>
         <button class="hm-pill hm-pill-add" onclick="hmStartPin()">➕ Add a Site</button>
         <button class="hm-pill hm-pill-help" onclick="hmToggleHelp()">❓ How to use</button>
         <div id="hmSide">
@@ -2592,8 +2591,8 @@
       <div id="hmSearchModal">
         <div id="hmSearchBox">
           <div id="hmSearchBar">
-            <input type="text" id="hmSearchInput" autocomplete="off" placeholder="Search a location or site name…" oninput="hmRunSearch(this.value)" onkeydown="if(event.key==='Enter')hmRunSearch(this.value)">
-            <button class="go" onclick="hmRunSearch(document.getElementById('hmSearchInput').value)">Search</button>
+            <input type="text" id="hmSearchInput" autocomplete="off" placeholder="Search a place or site — or ask a question…" oninput="hmRunSearch(this.value)" onkeydown="if(event.key==='Enter')hmSubmitSearch(this.value)">
+            <button class="go" onclick="hmSubmitSearch(document.getElementById('hmSearchInput').value)">Search</button>
             <button class="xx" onclick="hmCloseSearch()">×</button>
           </div>
           <div id="hmSearchResults"><div class="hsr-empty">Type a city, street or site name to search the map inventory.</div></div>
@@ -5046,7 +5045,7 @@ function routeSearch(val){
     // Signed-in users get the Claude-powered smart search for natural-language queries;
     // guests (and plain keywords) use the fast local keyword search.
     var isGuest = !subCurrentUser && !(typeof opCurrentUser!=='undefined' && opCurrentUser) && !isFreeUser();
-    if(q && q!=='__guest__' && !isGuest && looksLikeNaturalQuery(q)){ aiSmartSearch(q); }
+    if(q && q!=='__guest__' && !isGuest && looksLikeNaturalQuery(q)){ if(typeof openAiChat==='function'){ openAiChat(); var _ri=document.getElementById('aiChatInput'); if(_ri){ _ri.value=q; } if(typeof sendAiChat==='function') sendAiChat(); } else { filterCards(val); } }
     else { filterCards(val); }
 }
 async function aiSmartSearch(query){
@@ -8626,6 +8625,7 @@ document.getElementById('paymongoModal').addEventListener('click', function(e) {
   // Search opens a lightbox over the map (never navigates away). Results list sites; click opens the card.
   window.hmOpenSearch=function(){ var m=document.getElementById('hmSearchModal'); if(!m)return; m.style.display='flex'; m.onclick=function(e){ if(e.target===m) hmCloseSearch(); }; var i=document.getElementById('hmSearchInput'); if(i){ setTimeout(function(){ i.focus(); },50); hmRunSearch(i.value); } };
   window.hmCloseSearch=function(){ var m=document.getElementById('hmSearchModal'); if(m) m.style.display='none'; };
+  window.hmSubmitSearch=function(q){ var s=String(q||'').trim(); var _si=(typeof isFreeUser==='function'&&isFreeUser())||(typeof isAdminUser==='function'&&isAdminUser())||(typeof opCurrentUser!=='undefined'&&opCurrentUser); if(s && _si && typeof looksLikeNaturalQuery==='function' && looksLikeNaturalQuery(s)){ if(typeof hmCloseSearch==='function') hmCloseSearch(); if(typeof openAiChat==='function') openAiChat(); var i=document.getElementById('aiChatInput'); if(i){ i.value=s; } if(typeof sendAiChat==='function') sendAiChat(); } else { if(typeof hmRunSearch==='function') hmRunSearch(q); } };
   window.hmRunSearch=function(q){ var box=document.getElementById('hmSearchResults'); if(!box)return; var qRaw=String(q||'').trim(); q=qRaw.toLowerCase();
     if(!q){ box.innerHTML='<div class="hsr-empty">Type a city, street, town or site name to search the map.</div>'; return; }
     var qEsc=qRaw.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
