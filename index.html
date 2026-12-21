@@ -2385,6 +2385,16 @@
     /* Nav login lives here now — hide the old full-width signup banner */
     .free-signup-banner { display:none !important; }
     @media(max-width:460px){ .nav-auth .na-signup { display:none; } }
+    /* mobile nav fit */ /* keep the hamburger visible on narrow screens (esp. Safari when logged in) */
+    @media(max-width:480px){
+      .nav-logo { font-size:17px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .nav-bar { padding:12px 10px; gap:6px; }
+      .nav-right { flex:0 0 auto; gap:6px; }
+      .hamburger-btn { flex-shrink:0; }
+      .chat-nav-btn { width:34px; height:34px; font-size:16px; }
+      .nav-acct { min-width:0; }
+      .nav-acct .acct-myacct { padding:5px 10px; font-size:11.5px; }
+    }
     /* Homepage is map-only: hide the old below-map content block (kept in DOM for SEO) */
     #homePage .hero-container { position:absolute !important; left:-9999px !important; width:1px; height:1px; overflow:hidden; }
     /* Map homepage uses the slim floating footer instead of the big site footer. */
