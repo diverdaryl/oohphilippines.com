@@ -7672,42 +7672,96 @@ async function doSignup() {
         return;
     }
 
-    // Create the account server-side: hashes the password, grants 5 credits,
-    // and guards against duplicate emails — the table is never touched directly.
-    var { data: _signupResult, error } = await _supabase.rpc('signup_free_user', {
-        p_name: name, p_email: email, p_company: company, p_password: password
-    });
+    // Create the account via the free-auth Edge Function: server-side disposable
+    // check, holds the 5 credits, and emails a 6-digit verification code.
+    var _faRes;
+    try {
+        var _faR = await fetch('https://xecxfkuzexshafwuuizf.supabase.co/functions/v1/free-auth', {
+            method: 'POST',
+            headers: { apikey: _ACT_ANON, Authorization: 'Bearer ' + _ACT_ANON, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'signup', name: name, email: email, company: company, password: password })
+        });
+        _faRes = await _faR.json();
+    } catch (e) { _faRes = { status: 'error' }; }
 
-    if (error) {
-        errEl.textContent = 'Signup failed. Please try again.';
-        errEl.style.display = 'block';
-        console.error(error);
+    if (_faRes.status === 'exists')        { errEl.textContent = 'This email is already registered. Please log in instead.'; errEl.style.display = 'block'; return; }
+    if (_faRes.status === 'blocked')       { errEl.textContent = 'Please use your real work or personal email. Temporary email addresses are not allowed.'; errEl.style.display = 'block'; return; }
+    if (_faRes.status === 'weak_password') { errEl.textContent = 'Password must be at least 6 characters.'; errEl.style.display = 'block'; return; }
+    if (_faRes.status === 'invalid')       { errEl.textContent = 'Please enter a valid email address.'; errEl.style.display = 'block'; return; }
+    if (_faRes.status !== 'ok')            { errEl.textContent = 'Signup failed. Please try again.'; errEl.style.display = 'block'; return; }
+
+    // Account created (unverified, 0 credits). Collect the emailed 6-digit code.
+    openVerifyModal(name, email, company, false);
+}
+
+// ── Email verification (6-digit code) ──────────────────
+window._verifyCtx = null;
+function _vModalClose(){ var m = document.getElementById('verifyModal'); if (m) m.remove(); }
+function openVerifyModal(name, email, company, autoSend){
+    _vModalClose();
+    window._verifyCtx = { name: name || '', email: email || '', company: company || '' };
+    var ov = document.createElement('div');
+    ov.id = 'verifyModal';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;';
+    ov.innerHTML =
+        '<div style="background:#fff;border-radius:14px;max-width:400px;width:100%;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.3);font-family:Segoe UI,sans-serif;">' +
+          '<h3 style="margin:0 0 6px;color:#0a7d2c;font-size:20px;">Verify your email</h3>' +
+          '<p style="margin:0 0 14px;color:#444;font-size:14px;">We emailed a 6-digit code to <b>' + (email || '') + '</b>. Enter it below to finish and unlock your free credits.</p>' +
+          '<input id="verifyCodeInput" inputmode="numeric" maxlength="6" placeholder="------" style="width:100%;box-sizing:border-box;text-align:center;letter-spacing:10px;font-size:26px;padding:12px;border:2px solid #e0e0e0;border-radius:10px;outline:none;margin-bottom:10px;" />' +
+          '<div id="verifyErr" style="display:none;font-size:13px;margin-bottom:8px;color:#c0392b;"></div>' +
+          '<button onclick="submitVerifyCode()" style="width:100%;background:#0a7d2c;color:#fff;border:none;border-radius:10px;padding:12px;font-size:15px;font-weight:600;cursor:pointer;">Verify &amp; continue</button>' +
+          '<div style="text-align:center;margin-top:12px;font-size:13px;color:#666;">Did not get it? <a id="verifyResend" href="javascript:void(0)" onclick="resendVerifyCode()" style="color:#0a7d2c;font-weight:600;">Resend code</a></div>' +
+        '</div>';
+    document.body.appendChild(ov);
+    var inp = document.getElementById('verifyCodeInput');
+    if (inp) { inp.focus(); inp.addEventListener('keydown', function(ev){ if (ev.key === 'Enter') submitVerifyCode(); }); }
+    if (autoSend) resendVerifyCode(true);
+}
+function _vErr(msg, ok){ var e = document.getElementById('verifyErr'); if (e){ e.textContent = msg; e.style.color = ok ? '#0a7d2c' : '#c0392b'; e.style.display = msg ? 'block' : 'none'; } }
+async function submitVerifyCode(){
+    var ctx = window._verifyCtx; if (!ctx) return;
+    var inp = document.getElementById('verifyCodeInput');
+    var code = ((inp && inp.value) || '').replace(/\D/g, '').trim();
+    if (code.length !== 6){ _vErr('Enter the 6-digit code.'); return; }
+    var res;
+    try { var r = await _supabase.rpc('verify_free_user', { p_email: ctx.email, p_code: code }); res = r.data; }
+    catch (e){ res = 'error'; }
+    if (res === 'ok'){
+        var user = { name: ctx.name, email: ctx.email, company: ctx.company, credits: 5 };
+        freeCurrentUser = user;
+        try { localStorage.setItem(FREE_USER_KEY, JSON.stringify(user)); } catch(e){}
+        try { localStorage.setItem(FREE_SEARCH_KEY, JSON.stringify({ count: 0, resetDate: new Date().getTime() })); } catch(e){}
+        _vModalClose();
+        closeSignupModal();
+        updateNavForFreeUser();
+        if (window.gtag) gtag('event', 'advertiser_signup', { plan: 'free' });
+        alert('✅ Email verified. Welcome to OOH Philippines, ' + ctx.name + '!');
+        if (window._pendingSharedSite) { var _ps = window._pendingSharedSite; window._pendingSharedSite = null; setTimeout(function(){ handleSharedLink(_ps); }, 300); }
         return;
     }
-    if (_signupResult === 'exists') {
-        errEl.textContent = 'This email is already registered. Please log in instead.';
-        errEl.style.display = 'block';
-        return;
-    }
-    if (_signupResult !== 'ok') {
-        errEl.textContent = (_signupResult === 'weak_password') ? 'Password must be at least 6 characters.' : 'Please enter a valid email address.';
-        errEl.style.display = 'block';
-        return;
-    }
-
-    // Save to localStorage
-    var user = { name: name, email: email, company: company, credits: 5 };
-    freeCurrentUser = user;
-    try { localStorage.setItem(FREE_USER_KEY, JSON.stringify(user)); } catch(e) {}
-    try { localStorage.setItem(FREE_SEARCH_KEY, JSON.stringify({ count: 0, resetDate: new Date().getTime() })); } catch(e) {}
-
-    closeSignupModal();
-    updateNavForFreeUser();
-    alert('✅ Welcome to OOH Philippines, ' + name + '!');
-    if (window._pendingSharedSite) {
-        var _ps = window._pendingSharedSite; window._pendingSharedSite = null;
-        setTimeout(function() { handleSharedLink(_ps); }, 300);
-    }
+    if (res === 'bad')      { _vErr('Incorrect code. Please try again.'); return; }
+    if (res === 'expired')  { _vErr('That code expired. Tap Resend code below.'); return; }
+    if (res === 'too_many') { _vErr('Too many tries. Tap Resend code for a new one.'); return; }
+    _vErr('Could not verify. Please try again.');
+}
+async function resendVerifyCode(silent){
+    var ctx = window._verifyCtx; if (!ctx) return;
+    var link = document.getElementById('verifyResend');
+    if (link) link.textContent = 'Sending...';
+    var res;
+    try {
+        var r = await fetch('https://xecxfkuzexshafwuuizf.supabase.co/functions/v1/free-auth', {
+            method: 'POST',
+            headers: { apikey: _ACT_ANON, Authorization: 'Bearer ' + _ACT_ANON, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'resend', email: ctx.email })
+        });
+        res = (await r.json()).status;
+    } catch (e){ res = 'error'; }
+    if (link) link.textContent = 'Resend code';
+    if (res === 'ok')        { _vErr('A new code is on its way.', true); return; }
+    if (res === 'too_soon')  { _vErr('Please wait a minute before requesting another code.'); return; }
+    if (res === 'already')   { _vErr('This email is already verified — you can log in.'); return; }
+    if (!silent)             { _vErr('Could not send a new code. Please try again.'); }
 }
 
 // Free Login via Supabase
@@ -7734,6 +7788,12 @@ async function doFreeLogin() {
         errEl.style.display = 'block';
         return;
     }
+
+    // Block unverified accounts — must verify the emailed code first (operators pass).
+    try {
+        var _vr = await _supabase.rpc('is_email_verified', { p_email: email });
+        if (_vr && _vr.data === false) { closeSignupModal(); openVerifyModal(data.name || '', email, data.company || '', true); return; }
+    } catch (e) {}
 
     // Everyone is a free (credit-based) account now — no subscription tier.
     freeCurrentUser = { name: data.name, email: data.email, company: data.company || '', credits: (typeof data.credits === 'number' ? data.credits : 0), is_operator: !!data.is_operator };
