@@ -3877,6 +3877,9 @@ function formatImpressions(n) {
 
 // Records a contact-button tap to GA4 (Analytics) and Supabase (for per-company reports).
 // Fire-and-forget: never blocks the link from opening the user's mail/messaging app.
+window.vibFallbackCopy = function(text){ try { var ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.top='-1000px'; ta.style.opacity='0'; document.body.appendChild(ta); ta.focus(); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); } catch(e){} };
+window.vibToast = function(txt){ try { var el=document.getElementById('vibToast'); if(!el){ el=document.createElement('div'); el.id='vibToast'; el.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#222;color:#fff;padding:12px 18px;border-radius:10px;font-size:14px;font-weight:600;z-index:999999;box-shadow:0 6px 24px rgba(0,0,0,.3);max-width:90%;text-align:center;opacity:0;transition:opacity .2s;'; document.body.appendChild(el);} el.textContent=txt; el.style.opacity='1'; clearTimeout(window._vibToastT); window._vibToastT=setTimeout(function(){ el.style.opacity='0'; }, 3500); } catch(e){} };
+window.vibCopy = function(el){ try { var msg=decodeURIComponent(el.getAttribute('data-vmsg')||''); var done=function(){ window.vibToast('Message copied \u2014 just paste it in Viber'); }; if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(msg).then(done, function(){ window.vibFallbackCopy(msg); done(); }); } else { window.vibFallbackCopy(msg); done(); } } catch(e){} try { window.trackContactClick('viber', el.getAttribute('data-vs')||'', el.getAttribute('data-vc')||''); } catch(e){} };
 window.trackContactClick = function(channel, site, company){
     try { if (window.gtag) gtag('event', 'contact_click', { channel: channel, site_name: site, company: company || '' }); } catch(e) {}
     try {
@@ -3901,7 +3904,9 @@ function buildCard(b) {
     var phone1Btn = b['Phone'] ? '<a href="sms:+' + b['Phone'] + smsMsg + '" target="_blank" class="btn-viber"'+_oc('sms')+'>💬 Send SMS</a>' : '';
     var phone2Btn = b['Phone2'] ? '<a href="sms:+' + b['Phone2'] + smsMsg + '" target="_blank" class="btn-viber"'+_oc('sms')+'>💬 Send SMS 2</a>' : '';
     var viberNum = b['Viber'] || '639178316041';
-    var viberBtn = '<a href="viber://chat?number=+' + viberNum + '" target="_blank" class="btn-viber"'+_oc('viber')+'>💬 Message on Viber</a>';
+    var _vibMsg = encodeURIComponent('Hi, I saw your site "' + (b['Site Name']||'') + '" in OOHPhilippines.com. Is this available?\n\nView this site: https://oohphilippines.com/?site=' + encodeURIComponent(b['Site Name']||''));
+    var _vibVs = (b['Site Name']||'').replace(/"/g,'&quot;'); var _vibVc = (b['Company']||'').replace(/"/g,'&quot;');
+    var viberBtn = '<a href="viber://chat?number=+' + viberNum + '" target="_blank" class="btn-viber" data-vmsg="' + _vibMsg + '" data-vs="' + _vibVs + '" data-vc="' + _vibVc + '" onclick="vibCopy(this)">💬 Message on Viber</a>';
     var waNum = b['WhatsApp'] || '639178316041';
     var waBtn = '<a href="https://api.whatsapp.com/send?phone=' + waNum + waMsg + '" target="_blank" class="btn-whatsapp"'+_oc('whatsapp')+'>📱 WhatsApp</a>';
     var phoneBtn = phone1Btn + phone2Btn + viberBtn + waBtn;
